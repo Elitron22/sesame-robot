@@ -41,6 +41,7 @@ There is also some included debugging firmware that may be helpful in getting yo
 *   **Sesame Companion App:** Python application for voice control and advanced interactions.
 *   **Serial CLI:** Control the robot and trigger animations via a Serial Command Line Interface or the web UI.
 *   **Pre-programmed Emotes:** Choose between the original Classic walk and [Short Steps](docs/animations/short-steps/) in Movement Control. Other animations include waving, dancing, pointing, and resting.
+*   Enable [**Personality Mode**](docs/animations/personality-mode/) under **System** for idle expressions, stretches, yawns and sleep. A command wakes Sesame.
 
 
 ## Watch the launch video on YouTube

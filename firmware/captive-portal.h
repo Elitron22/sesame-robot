@@ -209,6 +209,46 @@ const char index_html[] PROGMEM = R"rawliteral(
       font-size: 16px;
     }
     
+    .personality {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      margin-bottom: 16px;
+      padding: 8px 0 16px;
+      border-bottom: 1px solid #444;
+      cursor: pointer;
+    }
+    .personality small {
+      display: block;
+      color: #bbb;
+      line-height: 1.4;
+      margin-top: 5px;
+    }
+    .personality input {
+      appearance: none;
+      -webkit-appearance: none;
+      flex: 0 0 50px;
+      height: 28px;
+      border-radius: 14px;
+      background: #555;
+      cursor: pointer;
+    }
+    .personality input::before {
+      content: "";
+      display: block;
+      margin: 3px;
+      width: 22px;
+      height: 22px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.15s;
+    }
+    .personality input:checked { background: var(--content-color-dark); }
+    .personality input:checked::before { transform: translateX(22px); }
+    .personality input:disabled { opacity: 0.5; }
+
     /* Motor Controls */
     .lock-indicator {
       font-size: 11px;
@@ -452,6 +492,12 @@ const char index_html[] PROGMEM = R"rawliteral(
       <!-- Settings & Status Section -->
       <div class="section">
         <div class="section-title">System</div>
+        <label class="personality">
+          <span><strong>Personality Mode</strong>
+            <small id="personalityHint" aria-live="polite">Checking robot…</small>
+          </span>
+          <input type="checkbox" role="switch" id="personalityMode" aria-label="Personality Mode" disabled>
+        </label>
         <button class="btn-settings" onclick="openSettings()">Settings</button>
         <div style="margin-top: 15px;">
           <div id="gamepadStatus" class="gamepad-status">Gamepad disconnected</div>
@@ -582,6 +628,30 @@ let motorsLocked = false;
 // Load theme on page load
 document.addEventListener('DOMContentLoaded', () => {
   loadTheme();
+  const toggle = document.getElementById('personalityMode');
+  const hint = document.getElementById('personalityHint');
+  const description = 'Idle expressions and sleep after 5 min. Select Stand for leg gestures.';
+  async function syncMode(save) {
+    toggle.disabled = true;
+    try {
+      if (save) {
+        const response = await fetch('/setSettings?personalityMode=' + Number(toggle.checked), {cache: 'no-store'});
+        if (!response.ok) throw new Error();
+      }
+      const response = await fetch('/getSettings', {cache: 'no-store'});
+      const settings = await response.json();
+      if (!response.ok || typeof settings.personalityMode !== 'boolean') throw new Error();
+      toggle.checked = settings.personalityMode;
+      hint.textContent = description;
+    } catch {
+      if (save) toggle.checked = !toggle.checked;
+      hint.textContent = 'Could not confirm mode. Reload to check.';
+    } finally {
+      toggle.disabled = false;
+    }
+  }
+  toggle.addEventListener('change', () => syncMode(true));
+  syncMode(false);
 });
 
 function loadTheme() {

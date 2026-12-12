@@ -8,6 +8,7 @@
 #include <Adafruit_SSD1306.h>
 #include "face-bitmaps.h"
 #include "movement-sequences.h"
+#include "personality.h"
 #include "captive-portal.h"
 
 // --- Access Point Configuration ---
@@ -49,6 +50,7 @@ WebServer server(80);
 
 // Global state for animations
 String currentCommand = "";
+PersonalityMode personality;
 String currentFaceName = "default";
 const unsigned char* const* currentFaceFrames = nullptr;
 uint8_t currentFaceFrameCount = 0;
@@ -269,6 +271,7 @@ void handleCommandWeb() {
 
 void handleGetSettings() {
   String json = "{";
+  json += "\"personalityMode\":" + String(personality.enabled ? "true" : "false") + ",";
   json += "\"frameDelay\":" + String(frameDelay) + ",";
   json += "\"walkCycles\":" + String(walkCycles) + ",";
   json += "\"motorCurrentDelay\":" + String(motorCurrentDelay) + ",";
@@ -278,6 +281,15 @@ void handleGetSettings() {
 }
 
 void handleSetSettings() {
+  if (server.hasArg("personalityMode")) {
+    String value = server.arg("personalityMode");
+    if (value != "0" && value != "1") {
+      server.send(400, "text/plain", "Expected personalityMode=0 or 1");
+      return;
+    }
+    personality.enabled = value == "1";
+    recordInput();
+  }
   if (server.hasArg("frameDelay")) frameDelay = server.arg("frameDelay").toInt();
   if (server.hasArg("walkCycles")) walkCycles = server.arg("walkCycles").toInt();
   if (server.hasArg("motorCurrentDelay")) motorCurrentDelay = server.arg("motorCurrentDelay").toInt();
@@ -288,6 +300,8 @@ void handleSetSettings() {
 // API endpoint for network clients to get robot status
 void handleGetStatus() {
   String json = "{";
+  json += "\"personalityMode\":" + String(personality.enabled ? "true" : "false") + ",";
+  json += "\"asleep\":" + String(personality.asleep() ? "true" : "false") + ",";
   json += "\"currentCommand\":\"" + currentCommand + "\",";
   json += "\"currentFace\":\"" + currentFaceName + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
@@ -755,6 +769,7 @@ void loop() {
   
   server.handleClient();
   updateWifiSetup();
+  personality.release();
   updateAnimatedFace();
   updateIdleBlink();
   updateWifiInfoScroll();
@@ -781,6 +796,9 @@ void loop() {
     else if (cmd == "shrug") runShrugPose();
     else if (cmd == "dead") runDeadPose();
     else if (cmd == "crab") runCrabPose();
+    personality.input(millis());  // Count inactivity from the end of the command.
+  } else if (firstInputReceived && !Serial.available()) {
+    personality.tick(millis());
   }
   
   // Serial CLI for debugging (can be used to diagnose servo position issues and wiring)
@@ -793,6 +811,7 @@ void loop() {
         command_buffer[buffer_pos] = '\0';
         int motorNum, angle;
         recordInput();
+        personality.release();
         if(strcmp(command_buffer, "run walk") == 0 || strcmp(command_buffer, "rn wf") == 0) { currentCommand = "forward"; runWalkPose(); currentCommand = ""; }
         else if(strcmp(command_buffer, "rn wb") == 0) { currentCommand = "backward"; runWalkBackward(); currentCommand = ""; }
         else if(strcmp(command_buffer, "rn tl") == 0) { currentCommand = "left"; runTurnLeft(); currentCommand = ""; }
@@ -876,6 +895,7 @@ void loop() {
                  Serial.println("Invalid motor number (0-7)");
              }
         }
+        personality.input(millis());
         buffer_pos = 0;
       }
     } else if (buffer_pos < sizeof(command_buffer) - 1) {
@@ -954,7 +974,43 @@ int getFaceFpsForName(const String& faceName) {
   return faceFps;
 }
 
+void drawPersonality(int gaze, int eyeHeight, int mouthRadius) {
+  // Preserve the brackets and smile of the 128 x 64 idle bitmap.
+  display.clearDisplay();
+  display.drawBitmap(0, 0, epd_bitmap_idle, 128, 64, SSD1306_WHITE);
+  for (int x = 34; x <= 92; x += 58) {
+    display.fillRect(x - 17, 19, 35, 16, SSD1306_BLACK);
+    if (eyeHeight) {
+      int h = (eyeHeight * 10 + 22) / 23;
+      int cx = x + gaze;
+      display.fillRoundRect(cx - 4, 29 - h / 2, 9, h, 4, SSD1306_WHITE);
+      if (h >= 6) display.drawFastHLine(cx - 2, 21, 4, SSD1306_WHITE);
+    } else {
+      for (int y = 28; y <= 29; ++y) {
+        display.drawLine(x - 7, y, x, y + 3, SSD1306_WHITE);
+        display.drawLine(x, y + 3, x + 7, y, SSD1306_WHITE);
+      }
+    }
+  }
+  if (mouthRadius) {
+    display.fillRect(50, 31, 28, 17, SSD1306_BLACK);
+    display.fillCircle(63, 39, mouthRadius, SSD1306_WHITE);
+  }
+  if (!eyeHeight) {
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(100, 8);
+    display.print("zZ");
+  }
+  display.display();
+}
+
+void restoreFace() {
+  if (currentFaceFrames && currentFaceFrameCount) updateFaceBitmap(currentFaceFrames[currentFaceFrameIndex]);
+}
+
 void updateAnimatedFace() {
+  if (personality.active()) return;
   if (currentFaceFrames == nullptr || currentFaceFrameCount <= 1) return;
   if (currentFaceMode == FACE_ANIM_ONCE && faceAnimFinished) return;
 
@@ -1023,7 +1079,7 @@ void exitIdle() {
 }
 
 void updateIdleBlink() {
-  if (!idleActive) return;
+  if (!idleActive || personality.active()) return;
 
   if (!idleBlinkActive) {
     if (millis() >= nextIdleBlinkMs) {
@@ -1049,10 +1105,14 @@ void updateIdleBlink() {
 }
 
 // ====== HELPERS ======
+void writeServo(uint8_t channel, int angle) {
+  servos[channel].write(constrain(angle + servoSubtrim[channel], 0, 180));
+}
+
 void setServoAngle(uint8_t channel, int angle) { 
   if (channel < 8) {
-    int adjustedAngle = constrain(angle + servoSubtrim[channel], 0, 180);
-    servos[channel].write(adjustedAngle);
+    personality.commanded(channel, angle);
+    writeServo(channel, angle);
     delayWithFace(motorCurrentDelay);
   }
 }
@@ -1074,6 +1134,7 @@ bool pressingCheck(String cmd, int ms) {
 
 void recordInput() {
   lastInputTime = millis();
+  personality.input(lastInputTime);
   if (!firstInputReceived) {
     firstInputReceived = true;
     showingWifiInfo = false;
