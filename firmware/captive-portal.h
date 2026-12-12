@@ -113,7 +113,44 @@ const char index_html[] PROGMEM = R"rawliteral(
       gap: 15px;
       width: 100%;
     }
-    .dpad { 
+    .walk-style {
+      display: flex;
+      width: 100%;
+      max-width: 294px;
+      padding: 4px;
+      box-sizing: border-box;
+      border-radius: 12px;
+      background: #141414;
+    }
+    .walk-style label {
+      position: relative;
+      flex: 1;
+      cursor: pointer;
+    }
+    .walk-style input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+    .walk-style span {
+      display: block;
+      padding: 13px 0;
+      border-radius: 9px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .walk-style input:checked + span {
+      background: #383838;
+      color: #fff;
+      box-shadow: inset 0 0 0 2px var(--content-color);
+    }
+    .walk-style input:focus-visible + span {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+    .dpad {
       display: grid; 
       grid-template-columns: repeat(3, 1fr); 
       grid-template-rows: repeat(2, 1fr); 
@@ -371,6 +408,10 @@ const char index_html[] PROGMEM = R"rawliteral(
       <div class="section">
     <div class="section-title">Movement Control</div>
     <div class="dpad-container">
+      <div class="walk-style" role="radiogroup" aria-label="Forward walk">
+        <label><input type="radio" name="walkStyle" value="forward" autocomplete="off" checked><span>Classic</span></label>
+        <label><input type="radio" name="walkStyle" value="forward-short" autocomplete="off"><span>Short Steps</span></label>
+      </div>
       <div class="dpad">
         <div class="spacer"></div>
         <button onmousedown="move('forward')" onmouseup="stop()" ontouchstart="move('forward')" ontouchend="stop()">&#9650;</button>
@@ -621,7 +662,11 @@ function lockMotors(duration = 3000) {
 function move(dir) { 
   if (!canSendCommand()) return;
   incrementQueue();
-  fetch('/cmd?go=' + dir).catch(console.log); 
+  // Choose the gait only when a new forward press starts.
+  if (dir === 'forward') {
+    dir = document.querySelector('input[name="walkStyle"]:checked').value;
+  }
+  fetch('/cmd?go=' + dir).catch(console.log);
 }
 
 function stop() { 
