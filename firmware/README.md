@@ -51,9 +51,8 @@ This document provides technical information on the firmware architecture, contr
 1. **Connect your board** via USB to your computer
 2. **Open the firmware**:
 
-   - Open [sesame-firmware-main.ino](sesame-firmware-main.ino) in Arduino IDE
-   - Make sure you have it in a folder with the same name.
-   - Also include all of the .h header files.
+   - Open [sesame-firmware-main.ino](sesame-firmware-main/sesame-firmware-main.ino) in Arduino IDE
+   - Keep the sketch and its headers together in the supplied folder.
 3. **Select your board**:
 
    - Go to **Tools → Board**
@@ -75,23 +74,16 @@ This document provides technical information on the firmware architecture, contr
    - Go to **Tools → Port** and select your ESP32's COM port
 6. **Choose your board configuration** in the code:
 
-   - Open [sesame-firmware-main.ino](sesame-firmware-main.ino)
-   - Find the pin configuration section (around line 55-65)
+   - Open [sesame-firmware-main.ino](sesame-firmware-main/sesame-firmware-main.ino)
+   - Find the servo and I2C pin definitions
    - **If you built with the Lolin S2 Mini:** Uncomment the S2 Mini `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out the Distro Board section.
    - **If you built with the Distro Board V3:** Uncomment the V3 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
    - **If you built with the Distro Board V2:** Uncomment the V2 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
    - **If you built with the Distro Board V1:** Uncomment the V1 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
-7. **(Optional) Configure network mode**:
-
-   - If you want the robot to connect to your WiFi network (for API access and remote control), edit the network configuration section (around line 17-22):
-
-   ```cpp
-   #define NETWORK_SSID "YourNetworkName"  // Your WiFi network name
-   #define NETWORK_PASS "YourPassword"     // Your WiFi password
-   #define ENABLE_NETWORK_MODE true        // Set to true to enable
-   ```
-
-   - Leave `ENABLE_NETWORK_MODE false` to use Access Point mode only
+7. **Configure WiFi and calibration (optional)**
+   - Copy [config.example.h](sesame-firmware-main/config.example.h) to `config.local.h` in the same folder. The firmware uses the example defaults when the local file is absent.
+   - Edit only the local copy. Git ignores it. Keep a private backup and avoid sharing compiled firmware that contains your credentials.
+   - Set the eight servo offsets in `servoSubtrim` in channel order (R1, R2, L1, L2, R4, R3, L3, L4). See [Network Mode](#network-mode-optional) for WiFi settings.
 8. **Upload the firmware**:
 
    - Click the **Upload** button (→) in Arduino IDE
@@ -101,7 +93,7 @@ This document provides technical information on the firmware architecture, contr
    - Open Serial Monitor (**Tools → Serial Monitor**, set baud rate to 115200)
    - Reset the board - you should see startup messages and network information
    - The serial monitor provides individual motor control for testing and troubleshooting
-   - **If using AP mode only**: Connect to the "Sesame-Controller-BETA" WiFi network (password: `12345678`) and navigate to any website
+   - **If using AP mode only**: Connect to the "Sesame-Controller" WiFi network (password: `12345678`) and navigate to any website
    - **If using network mode**: Look for the "Connected to network!" message in Serial Monitor, then access via `http://sesame-robot.local` or the displayed IP address
 
 ### Troubleshooting
@@ -130,11 +122,11 @@ This document provides technical information on the firmware architecture, contr
 
 The firmware is split into several key files to keep the logic organized and assets easy to manage:
 
-- **[sesame-firmware-main.ino](sesame-firmware-main.ino)**: The main entry point containing the `setup()`, `loop()`, core system logic, network configuration, and API endpoints.
-- **[face-bitmaps.h](face-bitmaps.h)**: A dedicated header for OLED face macros and raw bitmap data. Now includes extensive conversational faces for voice assistant integration.
-- **[movement-sequences.h](movement-sequences.h)**: Definitions for all procedural movement and pose animations.
-- **[personality.h](personality.h)** schedules [Personality Mode](../docs/animations/personality-mode/) gestures and yields control on input.
-- **[captive-portal.h](captive-portal.h)**: Contains the HTML, CSS, and JS for the web-based remote control interface.
+- **[sesame-firmware-main.ino](sesame-firmware-main/sesame-firmware-main.ino)**: The main entry point containing the `setup()`, `loop()`, core system logic, network configuration, and API endpoints.
+- **[face-bitmaps.h](sesame-firmware-main/face-bitmaps.h)**: A dedicated header for OLED face macros and raw bitmap data. Now includes extensive conversational faces for voice assistant integration.
+- **[movement-sequences.h](sesame-firmware-main/movement-sequences.h)**: Definitions for all procedural movement and pose animations.
+- **[personality.h](sesame-firmware-main/personality.h)** schedules [Personality Mode](../docs/animations/personality-mode/) gestures and yields control on input.
+- **[captive-portal.h](sesame-firmware-main/captive-portal.h)**: Contains the HTML, CSS, and JS for the web-based remote control interface.
 
 ## Technical Implementation Overview
 
@@ -164,7 +156,7 @@ The firmware is built on the Arduino-ESP32 framework. Currently the firmware is 
 
 - **I2C Bus Hardware**: Utilizes the ESP32's hardware I2C controller at 400kHz (Fast Mode) for minimal latency when pushing full-frame buffers to the SSD1306 display.
 - **Memory Management (`PROGMEM`)**: Large 128x64 bitmap arrays (1024 bytes per frame) are stored in Flash memory using the `PROGMEM` attribute.
-- **Macro-Based Asset Management**: The firmware uses a `FACE_LIST` macro in [face-bitmaps.h](face-bitmaps.h) to automatically register and handle new faces, reducing the boilerplate required when adding animations.
+- **Macro-Based Asset Management**: The firmware uses a `FACE_LIST` macro in [face-bitmaps.h](sesame-firmware-main/face-bitmaps.h) to automatically register and handle new faces, reducing the boilerplate required when adding animations.
 - **Rendering Pipeline**: The `updateAnimatedFace()` function manages frame rates and sequence looping outside of the main movement logic to ensure smooth visual feedback even during complex movements.
 - **Dynamic WiFi Info Overlay**: The `updateWifiInfoScroll()` function composites scrolling connection information over the face bitmap during the first 30 seconds of operation (before first input), drawing the face as background with a black bar and white text overlay for readability.
 - **Idle Animation System**: Implements realistic idle behavior with randomized blinking (including double-blinks) and boomerang face animations, triggered automatically when no input is detected.
@@ -188,17 +180,17 @@ The firmware now supports **dual-mode WiFi operation**, allowing the robot to si
 
 By default, the robot creates its own WiFi network:
 
-- **SSID**: `Sesame-Controller-BETA`
+- **SSID**: `Sesame-Controller`
 - **Password**: `12345678` (Some devices may require you to change this if the default isn't connecting)
 - **IP Address**: `192.168.4.1`
 
-Connect to this network and navigate to any website to access the captive portal control interface. If you're having trouble connecting, try changing the password to something custom in the code's `#define AP_PASS` section.
+Connect to this network and navigate to any website to access the captive portal control interface. If you're having trouble connecting, try changing the password to something custom with `AP_PASS` in `config.local.h`.
 
 ### Set WiFi from the Web Interface (no re-flash)
 
 You can join the robot to your network at runtime, without editing the code:
 
-1. Connect to the `Sesame-Controller-BETA` access point and open the captive portal.
+1. Connect to the `Sesame-Controller` access point and open the captive portal.
 2. Go to **Settings → WiFi / Network**, tap **Scan for Networks**, and pick your **2.4GHz** network (or tick *Enter name manually* for a hidden SSID).
 3. Enter the password and tap **Connect**. The connection runs in the background and the page polls for the result (takes ~15s). Your phone may briefly drop off the robot's network while the robot switches WiFi channel — it reconnects automatically and the page recovers.
 4. On success the panel shows the link to `http://sesame-robot.local` and the assigned IP.
@@ -209,7 +201,7 @@ You can join the robot to your network at runtime, without editing the code:
 
 To connect the robot to your home or office WiFi network:
 
-1. **Enable Network Mode** in [sesame-firmware-main.ino](sesame-firmware-main.ino):
+1. **Enable Network Mode** in `sesame-firmware-main/config.local.h`. Copy [config.example.h](sesame-firmware-main/config.example.h) first if needed.
 
    ```cpp
    #define NETWORK_SSID "YourNetworkName"  // Your WiFi network name
@@ -683,7 +675,7 @@ The idle system uses:
 - `updateIdleBlink()` - Manages random blink timing and double-blink logic
 - `scheduleNextIdleBlink()` - Randomizes blink intervals for natural appearance
 
-To customize idle behavior, modify the timing values in [sesame-firmware-main.ino](sesame-firmware-main.ino):
+To customize idle behavior, modify the timing values in [sesame-firmware-main.ino](sesame-firmware-main/sesame-firmware-main.ino):
 
 ```cpp
 scheduleNextIdleBlink(3000, 7000);  // Min and max ms between blinks
@@ -710,7 +702,7 @@ The idle system uses:
 - `updateIdleBlink()` - Manages random blink timing and double-blink logic
 - `scheduleNextIdleBlink()` - Randomizes blink intervals for natural appearance
 
-To customize idle behavior, modify the timing values in [sesame-firmware-main.ino](sesame-firmware-main.ino):
+To customize idle behavior, modify the timing values in [sesame-firmware-main.ino](sesame-firmware-main/sesame-firmware-main.ino):
 
 ```cpp
 scheduleNextIdleBlink(3000, 7000);  // Min and max ms between blinks
@@ -784,11 +776,11 @@ The firmware abstracts pin definitions via the `servoPins` array. The default co
 
 ### Porting to Other ESP32 Variants
 
-To port this to a different ESP32 variant, modify the `servoPins` and `I2C_` defines in the header of [sesame-firmware-main.ino](sesame-firmware-main.ino). Ensure the chosen pins are PWM-capable and not "input-only".
+To port this to a different ESP32 variant, modify the `servoPins` and `I2C_` defines in the header of [sesame-firmware-main.ino](sesame-firmware-main/sesame-firmware-main.ino). Ensure the chosen pins are PWM-capable and not "input-only".
 
 ## Asset Pipeline & Face Customization
 
-To maintain a clean main source file and optimize performance, face bitmaps are decoupled from the primary logic. Faces are managed in [face-bitmaps.h](face-bitmaps.h) using a "Single Source of Truth" macro system.
+To maintain a clean main source file and optimize performance, face bitmaps are decoupled from the primary logic. Faces are managed in [face-bitmaps.h](sesame-firmware-main/face-bitmaps.h) using a "Single Source of Truth" macro system.
 
 ### Face Library
 
@@ -829,18 +821,18 @@ The "talk_" variants feature open mouths for lip-sync and animated speech. These
 1. **Image Creation**: Find faces using Kaomoji or [Emojicombos](https://emojicombos.com/kaomoji). Create a `128x64` image in a tool like [jsPaint](https://jspaint.app/).
 2. **Bitmap Conversion**: Use [image2cpp](https://javl.github.io/image2cpp/) with `Horizontal` scaling, `128x64` resolution, and `Arduino Code` output.
 3. **Registration**:
-   - Add your face name to the `FACE_LIST` macro in [face-bitmaps.h](face-bitmaps.h).
-   - Paste the generated C array into [face-bitmaps.h](face-bitmaps.h) right after the last bitmap in the list.
-   - (Optional) For animations, add numbered suffixes (e.g., `_1`, `_2`) and register the FPS in the `faceFpsEntries` in [sesame-firmware-main.ino](sesame-firmware-main.ino).
+   - Add your face name to the `FACE_LIST` macro in [face-bitmaps.h](sesame-firmware-main/face-bitmaps.h).
+   - Paste the generated C array into [face-bitmaps.h](sesame-firmware-main/face-bitmaps.h) right after the last bitmap in the list.
+   - (Optional) For animations, add numbered suffixes (e.g., `_1`, `_2`) and register the FPS in the `faceFpsEntries` in [sesame-firmware-main.ino](sesame-firmware-main/sesame-firmware-main.ino).
 
 ### Animating Faces
 
-For an animation to be recognized by the `MAKE_FACE_FRAMES` macro, your array names in [face-bitmaps.h](face-bitmaps.h) must follow a strict naming convention:
+For an animation to be recognized by the `MAKE_FACE_FRAMES` macro, your array names in [face-bitmaps.h](sesame-firmware-main/face-bitmaps.h) must follow a strict naming convention:
 
 - **Root Frame**: `epd_bitmap_myface` (This is required and acts as frame 0).
 - **Subsequent Frames**: `epd_bitmap_myface_1`, `epd_bitmap_myface_2`, etc.
 - **Limit**: The default system supports up to 6 frames per face (Root + 5 numbered frames).
-- **Animation Modes**: Animations can be configured to play as a `LOOP` (restarts at frame 0), `ONCE` (stops on the final frame), or `BOOMERANG` (plays forward then reverses). These modes are typically defined in [movement-sequences.h](movement-sequences.h) when triggerring a pose.
+- **Animation Modes**: Animations can be configured to play as a `LOOP` (restarts at frame 0), `ONCE` (stops on the final frame), or `BOOMERANG` (plays forward then reverses). These modes are typically defined in [movement-sequences.h](sesame-firmware-main/movement-sequences.h) when triggerring a pose.
 
 ### Macro System
 

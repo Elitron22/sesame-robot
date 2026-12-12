@@ -9,7 +9,7 @@ The controller starts in **Classic**. Reverse and turns are unchanged. The seria
   <img src="short-steps.gif" alt="Ten cycles of Short Steps in the Sesame simulator, seen from above" width="49%">
 </p>
 
-[Watch the MP4](short-steps.mp4) · [Download the simulator project](short-steps-simulator.zip) · [View the firmware](../../../firmware/movement-sequences.h#L354)
+[Watch the MP4](short-steps.mp4) · [Download the simulator project](short-steps-simulator.zip) · [View the firmware](../../../firmware/sesame-firmware-main/movement-sequences.h#L354)
 
 ## Try it in the simulator
 

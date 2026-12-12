@@ -2,3 +2,9 @@
 .idea/
 __pycache__/
 *.pyc
+
+# Local WiFi credentials and servo calibration
+config.local.h
+/firmware/**/build/
+/firmware/**/*.bin
+/firmware/**/*.elf

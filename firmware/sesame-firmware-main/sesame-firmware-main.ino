@@ -11,17 +11,12 @@
 #include "personality.h"
 #include "captive-portal.h"
 
-// --- Access Point Configuration ---
-// This is the network the Robot will create
-#define AP_SSID  "Sesame-Controller"
-#define AP_PASS  "12345678" // Must be at least 8 characters
-
-// --- Station Mode Configuration (Optional) ---
-// Set these to connect to your home/office WiFi network
-// Leave NETWORK_SSID empty to disable station mode
-#define NETWORK_SSID ""  // Your WiFi network name
-#define NETWORK_PASS ""  // Your WiFi password
-#define ENABLE_NETWORK_MODE false  // Set to true to enable network connection attempts
+// Copy config.example.h to config.local.h for private WiFi and calibration.
+#if __has_include("config.local.h")
+#include "config.local.h"
+#else
+#include "config.example.h"
+#endif
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
@@ -110,10 +105,6 @@ Servo servos[8];
 
 // Lolin S2 Mini Pinout
 const int servoPins[8] = {1, 2, 4, 6, 8, 10, 13, 14};
-
-// Subtrim values for each servo (offset in degrees)
-int8_t servoSubtrim[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-
 
 // Animation constants
 int frameDelay = 100;
@@ -686,6 +677,10 @@ void setup() {
   // Don't write credentials to NVS flash: runtime WiFi setup is session-only
   // (see firmware/README.md), and passwords shouldn't persist silently.
   WiFi.persistent(false);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    Serial.printf("WiFi station disconnected (reason=%u)\n",
+                  static_cast<unsigned>(info.wifi_sta_disconnected.reason));
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 
   // Try to connect to network first if configured
   if (ENABLE_NETWORK_MODE && String(NETWORK_SSID).length() > 0) {
@@ -851,7 +846,7 @@ void loop() {
           }
         }
         else if (strcmp(command_buffer, "subtrim save") == 0 || strcmp(command_buffer, "st save") == 0) {
-          Serial.println("Copy and paste this into your code:");
+          Serial.println("Replace the servoSubtrim array in config.local.h with:");
           Serial.print("int8_t servoSubtrim[8] = {");
           for (int i = 0; i < 8; i++) {
             Serial.print(servoSubtrim[i]);

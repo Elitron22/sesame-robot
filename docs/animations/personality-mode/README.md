@@ -22,7 +22,7 @@ The firmware checks the last commanded angles of all eight servos. Only the stan
 2. Click **Compile**. The demo starts in **Stand** with Personality Mode enabled. Only the waiting times are accelerated. Watch the servos and the serial monitor for `look`, `shift`, `stretch`, `yawn` and `sleep`.
 3. After `Eyes closed`, click **Wave** once. Check for `Personality: awake`, a wave, and the next idle cycle. Try **Rest** to see the same events with the legs still.
 
-The demo bundles [personality.h](../../../firmware/personality.h) into the movement header for the two-file editor. Use the full firmware on the board. The simulator reports eye and mouth changes over serial and does not emulate the OLED or the Wi-Fi controller.
+The demo bundles [personality.h](../../../firmware/sesame-firmware-main/personality.h) into the movement header for the two-file editor. Use the full firmware on the board. The simulator reports eye and mouth changes over serial and does not emulate the OLED or the Wi-Fi controller.
 
 ## Controller API
 
