@@ -324,33 +324,39 @@ inline void runCrabPose() {
 
 // --- MOVEMENT ANIMATIONS ---
 inline void runWalkPose() {
-  Serial.println(F("WALK FWD"));
+  Serial.println(F("WALK FWD - SHORT STEPS"));
   setFaceWithMode("walk", FACE_ANIM_ONCE);
-  // Initial Step
-  setServoAngle(R3, 135); setServoAngle(L3, 45);
-  setServoAngle(R2, 100); setServoAngle(L1, 25);
-  if (!pressingCheck("forward", frameDelay)) return;
-  
-  for (int i = 0; i < walkCycles; i++) {
-    setServoAngle(R3, 135); setServoAngle(L3, 0);
-    if (!pressingCheck("forward", frameDelay)) return;
-    setServoAngle(L4, 135); setServoAngle(L2, 90);
-    setServoAngle(R4, 0); setServoAngle(R1, 180);
-    if (!pressingCheck("forward", frameDelay)) return;    
-    setServoAngle(R2, 45); setServoAngle(L1, 90);
-    if (!pressingCheck("forward", frameDelay)) return;
-    setServoAngle(R4, 45); setServoAngle(L4, 180);
-    if (!pressingCheck("forward", frameDelay)) return;
-    setServoAngle(R3, 180); setServoAngle(L3, 45);
-    setServoAngle(R2, 90); setServoAngle(L1, 0);
-    if (!pressingCheck("forward", frameDelay)) return;  
-    setServoAngle(L2, 135); setServoAngle(R1, 90);
-    if (!pressingCheck("forward", frameDelay)) return;
+  constexpr int swing = 10;  // Hip offset from standing, in degrees.
+  constexpr int lift = 23;   // Knee travel, in degrees.
+  const int settle = max(1, frameDelay / 2);
+  runStandPose(0);
+  if (!pressingCheck("forward", settle)) return;
+
+  for (int i = 0; i < walkCycles; ++i) {
+    // Lift R1/L2. Split the push by the planted pair around the swing.
+    setServoAngle(R3, 180 - lift); setServoAngle(L4, 180 - lift);
+    if (!pressingCheck("forward", settle)) return;
+    setServoAngle(L1, 45); setServoAngle(R2, 45);
+    setServoAngle(R1, 135 + swing); setServoAngle(L2, 135 - swing);
+    setServoAngle(L1, 45 + swing); setServoAngle(R2, 45 - swing);
+    if (!pressingCheck("forward", settle)) return;
+    setServoAngle(R3, 180); setServoAngle(L4, 180);
+    if (!pressingCheck("forward", settle)) return;
+
+    // Mirror the step with L1/R2. Finish the last cycle with feet centered.
+    const int offset = (i + 1 == walkCycles) ? 0 : swing;
+    setServoAngle(L3, lift); setServoAngle(R4, lift);
+    if (!pressingCheck("forward", settle)) return;
+    setServoAngle(R1, 135); setServoAngle(L2, 135);
+    setServoAngle(L1, 45 - offset); setServoAngle(R2, 45 + offset);
+    setServoAngle(R1, 135 - offset); setServoAngle(L2, 135 + offset);
+    if (!pressingCheck("forward", settle)) return;
+    setServoAngle(L3, 0); setServoAngle(R4, 0);
+    if (!pressingCheck("forward", settle)) return;
   }
   runStandPose(1);
 }
 
-// Logic reversed from Walk
 inline void runWalkBackward() {
   Serial.println(F("WALK BACK"));
   setFaceWithMode("walk", FACE_ANIM_ONCE);

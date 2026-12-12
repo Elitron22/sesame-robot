@@ -40,7 +40,7 @@ There is also some included debugging firmware that may be helpful in getting yo
 *   **Sesame Studio:** New animation composer software to easily create custom movements.
 *   **Sesame Companion App:** Python application for voice control and advanced interactions.
 *   **Serial CLI:** Control the robot and trigger animations via a Serial Command Line Interface or the web UI.
-*   **Pre-programmed Emotes:** Includes animations for Walking, Waving, Dancing, Pointing, Resting, and more.
+*   **Pre-programmed Emotes:** Includes [Short Steps](docs/animations/short-steps/), the default forward walk, plus waving, dancing, pointing, resting, and more.
 
 
 ## Watch the launch video on YouTube
