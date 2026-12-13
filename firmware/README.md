@@ -274,12 +274,13 @@ These endpoints use URL parameters and are primarily used by the web interface:
 
 #### Movement Control
 
-Select **Classic** (default) or [**Short Steps**](../docs/animations/short-steps/) above the direction buttons. The controller sends `forward` or `forward-short` on the next forward press. Both use the same stop command.
+Select **Classic** (default) or [**Short Steps**](../docs/animations/short-steps/) above the direction buttons. The selection applies to the next forward or backward press on the screen or gamepad. Both styles use the same stop command.
 
 ```http
 GET /cmd?go=forward
 GET /cmd?go=forward-short
 GET /cmd?go=backward
+GET /cmd?go=backward-short
 GET /cmd?go=left
 GET /cmd?go=right
 GET /cmd?stop
@@ -392,7 +393,7 @@ Content-Type: application/json
 
 **Movement Commands:**
 
-- `forward`, `forward-short`, `backward`, `left`, `right` - Continuous movement (loops until stopped)
+- `forward`, `forward-short`, `backward`, `backward-short`, `left`, `right` - Continuous movement (loops until stopped)
 - `stop` - Immediately stop current movement
 
 **Pose Commands (one-shot animations):**

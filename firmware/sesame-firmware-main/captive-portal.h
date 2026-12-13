@@ -448,9 +448,9 @@ const char index_html[] PROGMEM = R"rawliteral(
       <div class="section">
     <div class="section-title">Movement Control</div>
     <div class="dpad-container">
-      <div class="walk-style" role="radiogroup" aria-label="Forward walk">
-        <label><input type="radio" name="walkStyle" value="forward" autocomplete="off" checked><span>Classic</span></label>
-        <label><input type="radio" name="walkStyle" value="forward-short" autocomplete="off"><span>Short Steps</span></label>
+      <div class="walk-style" role="radiogroup" aria-label="Walk style">
+        <label><input type="radio" name="walkStyle" value="classic" autocomplete="off" checked><span>Classic</span></label>
+        <label><input type="radio" name="walkStyle" value="short" autocomplete="off"><span>Short Steps</span></label>
       </div>
       <div class="dpad">
         <div class="spacer"></div>
@@ -732,9 +732,10 @@ function lockMotors(duration = 3000) {
 function move(dir) { 
   if (!canSendCommand()) return;
   incrementQueue();
-  // Choose the gait only when a new forward press starts.
-  if (dir === 'forward') {
-    dir = document.querySelector('input[name="walkStyle"]:checked').value;
+  // Apply the selected gait on the next press, including the gamepad.
+  if ((dir === 'forward' || dir === 'backward') &&
+      document.querySelector('input[name="walkStyle"]:checked').value === 'short') {
+    dir += '-short';
   }
   fetch('/cmd?go=' + dir).catch(console.log);
 }

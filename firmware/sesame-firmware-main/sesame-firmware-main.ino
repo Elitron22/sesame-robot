@@ -773,6 +773,7 @@ void loop() {
     String cmd = currentCommand;
     if (cmd == "forward") runWalkPose();
     else if (cmd == "forward-short") runShortSteps();
+    else if (cmd == "backward-short") runShortSteps(true);
     else if (cmd == "backward") runWalkBackward();
     else if (cmd == "left") runTurnLeft();
     else if (cmd == "right") runTurnRight();

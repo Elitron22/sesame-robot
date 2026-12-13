@@ -63,7 +63,7 @@ void runShrugPose();
 void runDeadPose();
 void runCrabPose();
 void runWalkPose();
-void runShortSteps();
+void runShortSteps(bool reverse = false);
 void runWalkBackward();
 void runTurnLeft();
 void runTurnRight();
@@ -351,38 +351,51 @@ inline void runWalkPose() {
   runStandPose(1);
 }
 
-inline void runShortSteps() {
-  Serial.println(F("WALK FWD - SHORT STEPS"));
+inline void runShortSteps(bool reverse) {
+  const String cmd = reverse ? "backward-short" : "forward-short";
+  if (reverse) Serial.println(F("WALK BACK - SHORT STEPS"));
+  else Serial.println(F("WALK FWD - SHORT STEPS"));
   setFaceWithMode("walk", FACE_ANIM_ONCE);
-  constexpr int swing = 10;  // Hip offset from standing, in degrees.
-  constexpr int lift = 23;   // Knee travel, in degrees.
-  const int settle = max(1, frameDelay / 2);
+  const int swing = reverse ? -12 : 12;
+  // Start each pair at the leading end so the rear leads in reverse.
+  auto movePair = [reverse](uint8_t front, int frontAngle, uint8_t rear, int rearAngle) {
+    if (reverse) {
+      setServoAngle(rear, rearAngle);
+      setServoAngle(front, frontAngle);
+    } else {
+      setServoAngle(front, frontAngle);
+      setServoAngle(rear, rearAngle);
+    }
+  };
+  constexpr int lift = 23;
+  // With 20 ms between servo writes and frameDelay=100, each half-step
+  // takes 8 * 20 + 15 + 10 + 15 = 200 ms. Keep both feet down between pairs.
+  const int settle = max(1, frameDelay * 3 / 20);
+  const int travel = max(1, frameDelay / 10);
   runStandPose(0);
-  if (!pressingCheck("forward-short", settle)) return;
+  if (!pressingCheck(cmd, settle)) return;
 
   for (int i = 0; i < walkCycles; ++i) {
-    // Lift R1/L2. Split the push by the planted pair around the swing.
-    setServoAngle(R3, 180 - lift); setServoAngle(L4, 180 - lift);
-    if (!pressingCheck("forward-short", settle)) return;
-    setServoAngle(L1, 45); setServoAngle(R2, 45);
-    setServoAngle(R1, 135 + swing); setServoAngle(L2, 135 - swing);
-    setServoAngle(L1, 45 + swing); setServoAngle(R2, 45 - swing);
-    if (!pressingCheck("forward-short", settle)) return;
-    setServoAngle(R3, 180); setServoAngle(L4, 180);
-    if (!pressingCheck("forward-short", settle)) return;
+    // Move the raised diagonal first, then push with the planted pair.
+    movePair(R3, 180 - lift, L4, 180 - lift);
+    if (!pressingCheck(cmd, settle)) return;
+    movePair(R1, 135 + swing, L2, 135 - swing);
+    movePair(L1, 45 + swing, R2, 45 - swing);
+    if (!pressingCheck(cmd, travel)) return;
+    movePair(R3, 180, L4, 180);
+    if (!pressingCheck(cmd, settle)) return;
 
-    // Mirror the step with L1/R2. Finish the last cycle with feet centered.
+    // Mirror with L1/R2 and land in the standing pose on the final step.
     const int offset = (i + 1 == walkCycles) ? 0 : swing;
-    setServoAngle(L3, lift); setServoAngle(R4, lift);
-    if (!pressingCheck("forward-short", settle)) return;
-    setServoAngle(R1, 135); setServoAngle(L2, 135);
-    setServoAngle(L1, 45 - offset); setServoAngle(R2, 45 + offset);
-    setServoAngle(R1, 135 - offset); setServoAngle(L2, 135 + offset);
-    if (!pressingCheck("forward-short", settle)) return;
-    setServoAngle(L3, 0); setServoAngle(R4, 0);
-    if (!pressingCheck("forward-short", settle)) return;
+    movePair(L3, lift, R4, lift);
+    if (!pressingCheck(cmd, settle)) return;
+    movePair(L1, 45 - offset, R2, 45 + offset);
+    movePair(R1, 135 - offset, L2, 135 + offset);
+    if (!pressingCheck(cmd, travel)) return;
+    movePair(L3, 0, R4, 0);
+    if (!pressingCheck(cmd, settle)) return;
   }
-  runStandPose(1);
+  enterIdle();
 }
 
 inline void runWalkBackward() {
